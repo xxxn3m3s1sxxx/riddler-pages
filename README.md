@@ -8,6 +8,7 @@ Seed-basierte Rätselbox — 5 Rätseltypen (8 Rätsel pro Seed), deterministisc
 - **Kreuzworträtsel** — deterministischer Lexikon-Fill (CSP) mit DE/EN-Umschalter und NYT-Nummerierung
 - **Labyrinth** — Recursive-Backtracker (16×10), per Pfeiltasten spielbar, auch im Druck horizontal
 - **Sudoku** — Rotation + seed-gesteuertes Löschen
+- **Statische Seite** — kein Build-Schritt; Puzzle-Logik in `index.html`, Wortlisten/Layouts in `data/`, Smoke-Test in `tools/`
 
 ## Nutzung
 - **Gleicher Seed = gleiches Rätsel** — deterministisch über `Mulberry32`
