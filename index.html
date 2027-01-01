@@ -1202,7 +1202,10 @@ if (window.matchMedia) {
 //  FORTSCHRITT (localStorage, pro Seed + Schwierigkeit)
 // ============================================================
 var storage = {};
-try { storage = JSON.parse(localStorage.getItem('riddler-progress') || '{}'); } catch (e) {}
+try {
+    var _s = JSON.parse(localStorage.getItem('riddler-progress') || '{}');
+    if (_s && typeof _s === 'object' && !Array.isArray(_s)) storage = _s;
+} catch (e) {}
 function solKey(seed, diff) { return seed + '|' + diff; }
 function isSolved(seed, diff, p) { return !!((storage[solKey(seed, diff)] || {})[p]); }
 function markSolved(seed, diff, p) {
