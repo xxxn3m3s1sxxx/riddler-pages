@@ -1159,10 +1159,20 @@ function todaySeed() {
 function todayStr() {
     return new Date().toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' });
 }
+function normalizeSeed(raw) {
+    raw = (raw || '').trim();
+    if (!/^-?\d+$/.test(raw)) return null;
+    var n = Number(raw);
+    if (!Number.isSafeInteger(n)) return null;
+    if (Object.is(n, -0)) n = 0;
+    return n;
+}
 function readSeed() {
     var raw = (document.getElementById('seedInput').value || '').trim();
-    var s = parseInt(raw, 10);
-    if (!raw || isNaN(s)) { s = todaySeed(); document.getElementById('seedInput').value = s; }
+    var s = normalizeSeed(raw);
+    if (s === null) { s = todaySeed(); }
+    var canon = String(s);
+    if (raw !== canon) document.getElementById('seedInput').value = canon;
     return s;
 }
 
@@ -3087,8 +3097,11 @@ function bumpVisitCounter() {
 // ============================================================
 window.addEventListener('DOMContentLoaded', function() {
     document.getElementById('seedInput').value = todaySeed();
-    var m = location.search.match(/[?&]seed=(\d+)/);
-    if (m) document.getElementById('seedInput').value = m[1];
+    var m = location.search.match(/[?&]seed=(-?\d+)(?=&|$)/);
+    if (m) {
+        var seedFromUrl = normalizeSeed(m[1]);
+        if (seedFromUrl !== null) document.getElementById('seedInput').value = String(seedFromUrl);
+    }
     document.getElementById('dailyDate').textContent = todayStr();
     bumpVisitCounter();
     cwBindLangButtons();

@@ -129,5 +129,62 @@ class BaselineValidationTests(unittest.TestCase):
         self.assertIn("baseline fingerprint must be a JSON object", out)
         self.assertNotIn("Traceback", out)
 
+
+    def test_malformed_url_seed_falls_back_not_prefix_truncated(self):
+        from playwright.sync_api import sync_playwright
+        import datetime
+        today = datetime.date.today()
+        today_seed = today.year * 10000 + (today.month) * 100 + today.day
+        index = REPO / "index.html"
+        bad = ["1.5", "1abc", "1e2", "99999999999999999999"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context()
+            for s in bad:
+                page = context.new_page()
+                page.goto(index.resolve().as_uri() + f"?seed={s}", wait_until="load")
+                page.wait_for_timeout(400)
+                got = page.evaluate("() => ({input: document.getElementById('seedInput').value, cur: (typeof curSeed!=='undefined'?curSeed:null)})")
+                page.close()
+                self.assertEqual(got["cur"], today_seed, s)
+                self.assertEqual(got["input"], str(today_seed), s)
+            browser.close()
+
+    def test_manual_invalid_seed_normalizes_and_negative_roundtrips(self):
+        from playwright.sync_api import sync_playwright
+        import datetime
+        today = datetime.date.today()
+        today_seed = today.year * 10000 + (today.month) * 100 + today.day
+        index = REPO / "index.html"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context()
+            page = context.new_page()
+            page.goto(index.resolve().as_uri(), wait_until="load")
+            page.wait_for_timeout(300)
+            # invalid manual seeds fall back to today and normalize input
+            for raw, expected in [("1.5", today_seed), ("1e2", today_seed), ("00", 0), ("000123", 123), ("-0", 0)]:
+                page.evaluate("(v) => { const el=document.getElementById('seedInput'); el.value=v; }", raw)
+                page.click("#genBtn")
+                page.wait_for_timeout(200)
+                got = page.evaluate("() => ({input: document.getElementById('seedInput').value, cur: (typeof curSeed!=='undefined'?curSeed:null)})")
+                self.assertEqual(got["cur"], expected, raw)
+                self.assertEqual(got["input"], str(expected), raw)
+            # negative seed is accepted canonically and round-trips via URL
+            page.evaluate("() => { const el=document.getElementById('seedInput'); el.value='-5'; }")
+            page.click("#genBtn")
+            page.wait_for_timeout(200)
+            got = page.evaluate("() => ({input: document.getElementById('seedInput').value, cur: (typeof curSeed!=='undefined'?curSeed:null)})")
+            self.assertEqual(got["cur"], -5)
+            self.assertEqual(got["input"], "-5")
+            page2 = context.new_page()
+            page2.goto(index.resolve().as_uri() + "?seed=-5", wait_until="load")
+            page2.wait_for_timeout(400)
+            got2 = page2.evaluate("() => ({input: document.getElementById('seedInput').value, cur: (typeof curSeed!=='undefined'?curSeed:null)})")
+            page2.close()
+            self.assertEqual(got2["cur"], -5)
+            self.assertEqual(got2["input"], "-5")
+            browser.close()
+
 if __name__ == "__main__":
     unittest.main()
