@@ -283,7 +283,7 @@ def run_checks(args) -> int:
 
         # --- 4. cross-version determinism vs baseline ---
         if args.baseline:
-            base_raw = json.loads(pathlib.Path(args.baseline).read_text(encoding="utf-8"))
+            base_raw = load_baseline_json(args.baseline)
             base_fp = base_raw.get("fingerprint", base_raw)  # handle wrapper {seed,diff,fingerprint} or flat
             cur = collect_fingerprint(page)
             diffs = [k for k in base_fp if json.dumps(base_fp[k], sort_keys=True, ensure_ascii=True) != json.dumps(cur.get(k), sort_keys=True, ensure_ascii=True)]
@@ -395,15 +395,38 @@ def run_checks(args) -> int:
     return 1 if failures else 0
 
 
+def load_baseline_json(path: str) -> dict:
+    """Load and validate a baseline JSON file (object root)."""
+    p = pathlib.Path(path)
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"baseline not found: {p}")
+        sys.exit(1)
+    except OSError as e:
+        print(f"baseline not readable: {p}: {e}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"baseline is not valid JSON: {p}: {e}")
+        sys.exit(1)
+    if not isinstance(raw, dict):
+        print(f"baseline must be a JSON object: {p}")
+        sys.exit(1)
+    return raw
+
+
 def resolve_seed(args) -> int:
     """--seed wins; else the seed recorded in the baseline file; else DEFAULT_SEED."""
     if args.seed is not None:
         return args.seed
     if args.baseline:
-        raw = json.loads(pathlib.Path(args.baseline).read_text(encoding="utf-8"))
+        raw = load_baseline_json(args.baseline)
         base_seed = raw.get("seed")
         if base_seed is not None:
-            return int(base_seed)
+            if isinstance(base_seed, bool) or not isinstance(base_seed, int):
+                print(f"baseline seed must be an integer: {args.baseline}")
+                sys.exit(1)
+            return base_seed
     return DEFAULT_SEED
 
 
