@@ -302,5 +302,42 @@ class BaselineValidationTests(unittest.TestCase):
                 finally:
                     httpd.shutdown()
 
+
+    def test_generate_and_diff_switch_restore_saved_draft(self):
+        from playwright.sync_api import sync_playwright
+
+        index = REPO / "index.html"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context()
+            page = context.new_page()
+            page.goto(index.resolve().as_uri() + "?seed=17071986", wait_until="load")
+            page.wait_for_timeout(400)
+
+            page.fill("#mathInput", "42")
+            page.wait_for_timeout(100)
+            # same-seed generate keeps visible draft
+            page.click("#genBtn")
+            page.wait_for_timeout(400)
+            got = page.evaluate("""() => document.getElementById('mathInput').value""")
+            self.assertEqual(got, "42")
+
+            # diff switch restores draft per difficulty
+            page.fill("#mathInput", "77")
+            page.wait_for_timeout(100)
+            page.click("#diffSeg button[data-d='hard']")
+            page.wait_for_timeout(400)
+            hard_val = page.evaluate("""() => document.getElementById('mathInput').value""")
+            self.assertEqual(hard_val, "")
+
+            page.click("#diffSeg button[data-d='medium']")
+            page.wait_for_timeout(400)
+            medium_val = page.evaluate("""() => ({v: document.getElementById('mathInput').value, d: currentDiff})""")
+            self.assertEqual(medium_val["d"], "medium")
+            self.assertEqual(medium_val["v"], "77")
+
+            context.close()
+            browser.close()
+
 if __name__ == "__main__":
     unittest.main()
