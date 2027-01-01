@@ -1305,6 +1305,7 @@ function generate() {
     renderSolutions();
     updateSolvedPills(seed, diff);
     reveal();
+    restoreDraft();
 }
 function reveal() {
     var cards = document.querySelectorAll('.puzzle');
@@ -3108,7 +3109,6 @@ window.addEventListener('DOMContentLoaded', function() {
     cwSyncLangUI();
     rlBindLangButtons();
     generate();
-    restoreDraft();
     // Global DE/EN: gespeicherte Sprache nach dem Erst-Render anwenden (DE = No-Op).
     try { if (localStorage.getItem('riddler-lang') === 'EN') rlApplyLang('EN'); } catch (e) {}
     // SEO/Print-SEED: ?seed=NNN&print=1  — Grid abwarten, dann drucken
