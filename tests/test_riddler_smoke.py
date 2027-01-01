@@ -186,5 +186,11 @@ class BaselineValidationTests(unittest.TestCase):
             self.assertEqual(got2["input"], "-5")
             browser.close()
 
+
+    def test_sw_cache_version_bumped_for_index_shell(self):
+        sw = (REPO / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("var CACHE = 'riddler-v2';", sw)
+        self.assertIn("var CACHE = 'riddler-v3';", sw)
+
 if __name__ == "__main__":
     unittest.main()

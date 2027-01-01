@@ -1,5 +1,5 @@
 /* Riddler PWA Service Worker — App-Shell offline. Versioniert, kein Tracking. */
-var CACHE = 'riddler-v2';
+var CACHE = 'riddler-v3';
 var CORE = ['./', './index.html', './data/cw-layouts.js', './data/cw-lex-de.js', './data/cw-lex-en.js', './manifest.json', './favicon.svg'];
 
 self.addEventListener('install', function(e) {
