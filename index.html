@@ -2882,8 +2882,8 @@ function genSudoku(rng, diff) {
 }
 function numeric(inp) {
     inp.value = inp.value.replace(/[^1-9]/g, '');
-    if (inp.value === inp.dataset.solution) { inp.classList.add('ok'); SFX.tick(); }
-    else if (inp.value) { inp.classList.add('bad'); flash(inp, 'shake'); SFX.buzz(); }
+    if (inp.value === inp.dataset.solution) { inp.classList.add('ok'); inp.classList.remove('bad'); SFX.tick(); }
+    else if (inp.value) { inp.classList.add('bad'); inp.classList.remove('ok'); flash(inp, 'shake'); SFX.buzz(); }
     else inp.classList.remove('ok', 'bad');
 }
 function sdkSolved() {
