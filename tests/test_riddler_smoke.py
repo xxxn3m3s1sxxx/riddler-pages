@@ -110,5 +110,24 @@ class BaselineValidationTests(unittest.TestCase):
                 sys.path.remove(str(REPO / "tools"))
 
 
+
+    def test_non_utf8_baseline_is_clean_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.json"
+            bad.write_bytes(b"\xff\xfe\x00\x80broken")
+            rc, out = run_smoke("index.html", "--baseline", str(bad))
+        self.assertEqual(rc, 1)
+        self.assertIn("baseline is not valid UTF-8", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_non_dict_fingerprint_is_clean_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.json"
+            bad.write_text(json.dumps({"seed": 1, "fingerprint": 5}), encoding="utf-8")
+            rc, out = run_smoke("index.html", "--baseline", str(bad))
+        self.assertEqual(rc, 1)
+        self.assertIn("baseline fingerprint must be a JSON object", out)
+        self.assertNotIn("Traceback", out)
+
 if __name__ == "__main__":
     unittest.main()

@@ -403,6 +403,9 @@ def load_baseline_json(path: str) -> dict:
     except FileNotFoundError:
         print(f"baseline not found: {p}")
         sys.exit(1)
+    except UnicodeDecodeError as e:
+        print(f"baseline is not valid UTF-8: {p}: {e}")
+        sys.exit(1)
     except OSError as e:
         print(f"baseline not readable: {p}: {e}")
         sys.exit(1)
@@ -411,6 +414,10 @@ def load_baseline_json(path: str) -> dict:
         sys.exit(1)
     if not isinstance(raw, dict):
         print(f"baseline must be a JSON object: {p}")
+        sys.exit(1)
+    fp = raw.get("fingerprint", raw)
+    if not isinstance(fp, dict):
+        print(f"baseline fingerprint must be a JSON object: {p}")
         sys.exit(1)
     return raw
 
