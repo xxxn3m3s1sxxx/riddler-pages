@@ -380,5 +380,39 @@ class BaselineValidationTests(unittest.TestCase):
             context.close()
             browser.close()
 
+
+    def test_cw_lang_toggle_then_global_toggle_keeps_language_state_consistent(self):
+        from playwright.sync_api import sync_playwright
+
+        index = REPO / "index.html"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context()
+            page = context.new_page()
+            page.goto(index.resolve().as_uri() + "?seed=17071986", wait_until="load")
+            page.wait_for_timeout(800)
+
+            # crossword-local EN toggle, then global DE must recover full state
+            page.click("#p-crossword .cw-lang[data-lang='EN']")
+            page.wait_for_timeout(500)
+            page.click("#langSeg button[data-lang='DE']")
+            page.wait_for_timeout(500)
+
+            state = page.evaluate("""() => ({
+                rlLang: rlLang,
+                cwLang: cwLang,
+                globalActive: Array.from(document.querySelectorAll('#langSeg button.active')).map(b=>b.dataset.lang),
+                cwActive: Array.from(document.querySelectorAll('#p-crossword .cw-lang.active')).map(b=>b.dataset.lang),
+                docLang: document.documentElement.lang
+            })""")
+            self.assertEqual(state["rlLang"], "DE")
+            self.assertEqual(state["cwLang"], "DE")
+            self.assertEqual(state["globalActive"], ["DE"])
+            self.assertEqual(state["cwActive"], ["DE"])
+            self.assertEqual(state["docLang"], "de")
+
+            context.close()
+            browser.close()
+
 if __name__ == "__main__":
     unittest.main()

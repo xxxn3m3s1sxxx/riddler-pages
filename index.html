@@ -1807,7 +1807,7 @@ function rlSyncLangUI() {
 }
 function rlDict(l) { return (l === 'EN') ? RIDDLER_I18N.EN : RIDDLER_I18N.DE; }
 function rlApplyLang(l) {
-  if (l === rlLang) return;
+  if (l === rlLang && l === cwLang) return;
   rlLang = l;
   try { localStorage.setItem('riddler-lang', rlLang); } catch (e) {}
   if (cwLang !== rlLang) cwLang = rlLang;
@@ -1840,14 +1840,8 @@ function cwSyncLangUI() {
     for (var i = 0; i < els.length; i++) els[i].classList.toggle('active', els[i].getAttribute('data-lang') === cwLang);
 }
 function cwToggleLang(l) {
-    if ((l !== 'DE' && l !== 'EN') || l === cwLang) return;
-    cwLang = l;
-    try { localStorage.setItem('riddler-lang', cwLang); } catch (e) {}
-    cwSyncLangUI();
-    unmarkSolved(curSeed, curDiff, 'crossword');
-    genCrossword(curSeed);
-    restoreDraft();
-    renderSolutions();
+    if (l !== 'DE' && l !== 'EN') return;
+    rlApplyLang(l);
 }
 function cwBindLangButtons() {
     var els = document.querySelectorAll('#p-crossword .cw-lang');
