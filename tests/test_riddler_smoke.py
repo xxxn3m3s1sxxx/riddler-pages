@@ -339,5 +339,46 @@ class BaselineValidationTests(unittest.TestCase):
             context.close()
             browser.close()
 
+
+    def test_cw_lang_toggle_restores_draft_for_same_language(self):
+        from playwright.sync_api import sync_playwright
+
+        index = REPO / "index.html"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context()
+            page = context.new_page()
+            page.goto(index.resolve().as_uri() + "?seed=17071986", wait_until="load")
+            page.wait_for_timeout(800)
+
+            first = page.evaluate("""() => {
+                const i = document.querySelector('.cw-letter:not(.block)');
+                return {r: i.dataset.r, c: i.dataset.c, sol: i.dataset.solution};
+            }""")
+            sel = f".cw-letter[data-r='{first['r']}'][data-c='{first['c']}']"
+            page.click(sel)
+            page.keyboard.press('X')
+            page.wait_for_timeout(100)
+            typed = page.evaluate("""(s) => document.querySelector(s).value""", sel)
+            self.assertEqual(typed, "X")
+
+            # switch to EN and back to DE via crossword lang toggle
+            page.click("#p-crossword .cw-lang[data-lang='EN']")
+            page.wait_for_timeout(800)
+            en_has_x = page.evaluate("""() => Array.from(document.querySelectorAll('.cw-letter:not(.block)')).some(i=>i.value==='X')""")
+            self.assertFalse(en_has_x)
+            page.click("#p-crossword .cw-lang[data-lang='DE']")
+            page.wait_for_timeout(800)
+
+            after = page.evaluate("""(s) => {
+                const i = document.querySelector(s);
+                return {v: i ? i.value : null, sol: i ? i.dataset.solution : null};
+            }""", sel)
+            self.assertEqual(after["sol"], first["sol"])
+            self.assertEqual(after["v"], "X")
+
+            context.close()
+            browser.close()
+
 if __name__ == "__main__":
     unittest.main()

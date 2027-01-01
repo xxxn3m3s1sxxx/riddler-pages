@@ -1233,9 +1233,10 @@ function updateSolvedPills(seed, diff) {
 // ============================================================
 //  DRAFT PERSISTENZ (localStorage, pro Seed + Schwierigkeit)
 // ============================================================
-function draftKey() { return 'riddler-draft|' + solKey(curSeed, curDiff); }
+function draftKey() { return 'riddler-draft|' + solKey(curSeed, curDiff) + '|' + cwLang; }
+function draftKeyLegacy() { return 'riddler-draft|' + solKey(curSeed, curDiff); }
 function saveDraft() {
-    var d = { cw: {}, math: '', word: '', word2: '', word3: '', math2: '', sdk: {} };
+    var d = { cw: {}, math: '', word: '', word2: '', word3: '', math2: '', sdk: {}, lang: cwLang };
     cwLetterInputs.forEach(function(i) { if (i.value) d.cw[i.dataset.r + ',' + i.dataset.c] = i.value; });
     var mi = document.getElementById('mathInput');
     if (mi) d.math = mi.value;
@@ -1252,7 +1253,14 @@ function saveDraft() {
 }
 function restoreDraft() {
     var d = null;
-    try { d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) {}
+    try {
+        d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
+        if (!d) {
+            var legacy = JSON.parse(localStorage.getItem(draftKeyLegacy()) || 'null');
+            if (legacy && legacy.lang === cwLang) d = legacy;
+            else if (legacy && !legacy.lang && cwLang === 'DE') d = legacy;
+        }
+    } catch (e) {}
     if (!d) return;
     if (d.cw) Object.keys(d.cw).forEach(function(k) {
         var rc = k.split(',');
@@ -1838,6 +1846,7 @@ function cwToggleLang(l) {
     cwSyncLangUI();
     unmarkSolved(curSeed, curDiff, 'crossword');
     genCrossword(curSeed);
+    restoreDraft();
     renderSolutions();
 }
 function cwBindLangButtons() {
