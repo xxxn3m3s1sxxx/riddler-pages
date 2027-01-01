@@ -187,10 +187,120 @@ class BaselineValidationTests(unittest.TestCase):
             browser.close()
 
 
-    def test_sw_cache_version_bumped_for_index_shell(self):
-        sw = (REPO / "sw.js").read_text(encoding="utf-8")
-        self.assertNotIn("var CACHE = 'riddler-v2';", sw)
-        self.assertIn("var CACHE = 'riddler-v3';", sw)
+    def test_sw_navigation_network_first_serves_updated_index_without_sw_change(self):
+        import http.server
+        import socketserver
+        import threading
+        import shutil
+        import tempfile
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as td:
+            serve = Path(td) / "site"
+            shutil.copytree(REPO, serve)
+            class Handler(http.server.SimpleHTTPRequestHandler):
+                def __init__(self, *a, **kw):
+                    super().__init__(*a, directory=str(serve), **kw)
+                def log_message(self, fmt, *args):
+                    pass
+
+            with socketserver.TCPServer(("127.0.0.1", 0), Handler) as httpd:
+                port = httpd.server_address[1]
+                t = threading.Thread(target=httpd.serve_forever, daemon=True)
+                t.start()
+                try:
+                    url = f"http://127.0.0.1:{port}/index.html"
+                    with sync_playwright() as pw:
+                        browser = pw.chromium.launch()
+                        context = browser.new_context()
+                        page = context.new_page()
+                        page.goto(url, wait_until="load")
+                        page.wait_for_timeout(1500)
+                        # second load ensures SW controls this context
+                        page.goto(url, wait_until="load")
+                        page.wait_for_timeout(1000)
+                        before = page.evaluate("""() => ({
+                            sw: !!navigator.serviceWorker?.controller,
+                            marker: document.getElementById('seedInput')?.getAttribute('data-deployed'),
+                            title: document.title
+                        })""")
+                        self.assertTrue(before["sw"])
+                        self.assertIsNone(before["marker"])
+
+                        # simulate deploy: change index.html, keep sw.js unchanged
+                        idx = serve / "index.html"
+                        html = idx.read_text(encoding="utf-8")
+                        idx.write_text(
+                            html.replace("<title>Riddler", "<title>RiddlerV2", 1)
+                                .replace('id="seedInput"', 'id="seedInput" data-deployed="2"', 1),
+                            encoding="utf-8",
+                        )
+
+                        page.goto(url, wait_until="load")
+                        page.wait_for_timeout(1000)
+                        after = page.evaluate("""() => ({
+                            sw: !!navigator.serviceWorker?.controller,
+                            marker: document.getElementById('seedInput')?.getAttribute('data-deployed'),
+                            title: document.title
+                        })""")
+                        self.assertTrue(after["sw"])
+                        self.assertEqual(after["marker"], "2")
+                        self.assertIn("RiddlerV2", after["title"])
+                        context.close()
+                        browser.close()
+                finally:
+                    httpd.shutdown()
+
+
+    def test_sw_non_navigation_fetch_failure_does_not_return_html(self):
+        import http.server
+        import socketserver
+        import threading
+        import shutil
+        import tempfile
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as td:
+            serve = Path(td) / "site"
+            shutil.copytree(REPO, serve)
+            class Handler(http.server.SimpleHTTPRequestHandler):
+                def __init__(self, *a, **kw):
+                    super().__init__(*a, directory=str(serve), **kw)
+                def log_message(self, fmt, *args):
+                    pass
+
+            with socketserver.TCPServer(("127.0.0.1", 0), Handler) as httpd:
+                port = httpd.server_address[1]
+                t = threading.Thread(target=httpd.serve_forever, daemon=True)
+                t.start()
+                try:
+                    url = f"http://127.0.0.1:{port}/index.html"
+                    with sync_playwright() as pw:
+                        browser = pw.chromium.launch()
+                        context = browser.new_context()
+                        page = context.new_page()
+                        page.goto(url, wait_until="load")
+                        page.wait_for_timeout(1500)
+                        page.goto(url, wait_until="load")
+                        page.wait_for_timeout(1000)
+                        before = page.evaluate("""async () => !!navigator.serviceWorker?.controller""")
+                        self.assertTrue(before)
+
+                        context.set_offline(True)
+                        result = page.evaluate("""async () => {
+                            try {
+                                const res = await fetch('/missing-data.json');
+                                const txt = await res.text();
+                                return {ok: res.ok, status: res.status, isHtml: txt.toLowerCase().includes('<!doctype html')};
+                            } catch (e) {
+                                return {error: String(e)};
+                            }
+                        }""")
+                        self.assertIn("error", result)
+                        context.close()
+                        browser.close()
+                finally:
+                    httpd.shutdown()
 
 if __name__ == "__main__":
     unittest.main()
