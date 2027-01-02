@@ -1215,7 +1215,7 @@ function isSolved(seed, diff, p) {
         var lk = 'crossword_' + cwLang;
         if (entry[lk]) return true;
         // legacy: old global flag belonged to DE only
-        if (cwLang === 'DE' && entry.crossword && !entry.crossword_DE && !entry.crossword_EN) return true;
+        if (cwLang === 'DE' && !entry.crossword_DE && entry.crossword) return true;
         return false;
     }
     return !!entry[p];
@@ -1232,7 +1232,12 @@ function markSolved(seed, diff, p) {
 function unmarkSolved(seed, diff, p) {
     var k = solKey(seed, diff);
     if (storage[k]) {
-        delete storage[k][_solvedField(p)];
+        if (p === 'crossword') {
+            delete storage[k][_solvedField(p)];
+            if (cwLang === 'DE') delete storage[k].crossword;
+        } else {
+            delete storage[k][p];
+        }
         try { localStorage.setItem('riddler-progress', JSON.stringify(storage)); } catch (e) {}
     }
     var el = document.getElementById('solved-' + p);

@@ -110,6 +110,100 @@ class CrosswordLangSolvedRoundtripTests(unittest.TestCase):
             finally:
                 httpd.shutdown()
 
+    def test_legacy_de_crossword_flag_survives_en_solve_and_unmark_clears_legacy(self):
+        with socketserver.TCPServer(("127.0.0.1", 0), Handler) as httpd:
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                url = f"http://127.0.0.1:{httpd.server_address[1]}/index.html?seed=17071986"
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    context = browser.new_context()
+                    page = context.new_page()
+                    page.goto(url, wait_until="load")
+                    page.wait_for_timeout(1000)
+
+                    # Seed legacy global crossword flag (pre-lang schema).
+                    legacy_state = page.evaluate(
+                        """() => {
+                            const k = solKey(curSeed, curDiff);
+                            storage[k] = { crossword: true };
+                            localStorage.setItem('riddler-progress', JSON.stringify(storage));
+                            return { isSolved: isSolved(curSeed, curDiff, 'crossword'), raw: storage[k] };
+                        }"""
+                    )
+
+                    page.evaluate("""() => { rlApplyLang('EN'); }""")
+                    page.wait_for_timeout(300)
+                    page.evaluate(
+                        """() => {
+                            const inputs = Array.from(document.querySelectorAll('.cw-letter'));
+                            inputs.forEach(inp => { inp.value = inp.dataset.solution; inp.dispatchEvent(new Event('input',{bubbles:true})); });
+                        }"""
+                    )
+                    page.wait_for_timeout(200)
+                    en_after_solve = page.evaluate(
+                        """() => ({ lang: cwLang, isSolved: isSolved(curSeed, curDiff, 'crossword'), raw: storage[solKey(curSeed, curDiff)] })"""
+                    )
+
+                    page.evaluate("""() => { rlApplyLang('DE'); }""")
+                    page.wait_for_timeout(300)
+                    de_after_en_solve = page.evaluate(
+                        """() => ({
+                            lang: cwLang,
+                            isSolved: isSolved(curSeed, curDiff, 'crossword'),
+                            pillHidden: document.getElementById('solved-crossword').classList.contains('hidden'),
+                            raw: storage[solKey(curSeed, curDiff)]
+                        })"""
+                    )
+
+                    # Negative mirror: unmark in DE must clear legacy too.
+                    page.evaluate("""() => { unmarkSolved(curSeed, curDiff, 'crossword'); }""")
+                    page.wait_for_timeout(100)
+                    de_after_unmark = page.evaluate(
+                        """() => ({
+                            lang: cwLang,
+                            isSolved: isSolved(curSeed, curDiff, 'crossword'),
+                            pillHidden: document.getElementById('solved-crossword').classList.contains('hidden'),
+                            raw: storage[solKey(curSeed, curDiff)]
+                        })"""
+                    )
+                    page.evaluate("""() => { rlApplyLang('EN'); }""")
+                    page.wait_for_timeout(300)
+                    en_after_de_unmark = page.evaluate(
+                        """() => ({ lang: cwLang, isSolved: isSolved(curSeed, curDiff, 'crossword'), raw: storage[solKey(curSeed, curDiff)] })"""
+                    )
+
+                    context.close()
+                    browser.close()
+
+                self.assertTrue(legacy_state["isSolved"])
+                self.assertTrue(legacy_state["raw"].get("crossword"))
+
+                self.assertEqual(en_after_solve["lang"], "EN")
+                self.assertTrue(en_after_solve["isSolved"])
+                self.assertTrue(en_after_solve["raw"].get("crossword_EN"))
+
+                # Positive: legacy DE remains solved after EN solve.
+                self.assertEqual(de_after_en_solve["lang"], "DE")
+                self.assertTrue(de_after_en_solve["isSolved"])
+                self.assertFalse(de_after_en_solve["pillHidden"])
+                self.assertTrue(de_after_en_solve["raw"].get("crossword"))
+
+                # Negative mirror: unmark in DE clears legacy and DE-specific key.
+                self.assertEqual(de_after_unmark["lang"], "DE")
+                self.assertFalse(de_after_unmark["isSolved"])
+                self.assertTrue(de_after_unmark["pillHidden"])
+                self.assertFalse(de_after_unmark["raw"].get("crossword"))
+                self.assertFalse(de_after_unmark["raw"].get("crossword_DE"))
+
+                # EN solved state remains independent after DE unmark.
+                self.assertEqual(en_after_de_unmark["lang"], "EN")
+                self.assertTrue(en_after_de_unmark["isSolved"])
+                self.assertTrue(en_after_de_unmark["raw"].get("crossword_EN"))
+            finally:
+                httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
