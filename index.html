@@ -1309,6 +1309,31 @@ function restoreDraft() {
             else c.classList.add('bad');
         }
     });
+    if (mi && String(d.math || '') !== '' && parseInt(mi.value, 10) === mathSolution) {
+        var mr = document.getElementById('mathResult');
+        if (mr) { mr.textContent = T('correctMsg'); mr.className = 'result ok'; mr.dataset.rk = 'ok'; }
+        markSolved(curSeed, curDiff, 'math');
+    }
+    if (mi2 && String(d.math2 || '') !== '' && parseInt(mi2.value, 10) === mathSolution2) {
+        var mr2 = document.getElementById('mathResult2');
+        if (mr2) { mr2.textContent = T('correctMsg'); mr2.className = 'result ok'; mr2.dataset.rk = 'ok'; }
+        markSolved(curSeed, curDiff, 'math2');
+    }
+    if (wi && d.word && wi.value.trim().toUpperCase() === wordSolution) {
+        var wr = document.getElementById('wordResult');
+        if (wr) { wr.textContent = T('correctMsg'); wr.className = 'result ok'; wr.dataset.rk = 'ok'; }
+        markSolved(curSeed, curDiff, 'word');
+    }
+    if (wi2 && d.word2 && wi2.value.trim().toUpperCase() === wordSolution2) {
+        var wr2 = document.getElementById('wordResult2');
+        if (wr2) { wr2.textContent = T('correctMsg'); wr2.className = 'result ok'; wr2.dataset.rk = 'ok'; }
+        markSolved(curSeed, curDiff, 'word2');
+    }
+    if (wi3 && d.word3 && wi3.value.trim().toUpperCase() === wordSolution3) {
+        var wr3 = document.getElementById('wordResult3');
+        if (wr3) { wr3.textContent = T('correctMsg'); wr3.className = 'result ok'; wr3.dataset.rk = 'ok'; }
+        markSolved(curSeed, curDiff, 'word3');
+    }
     cwSolved();
     sdkSolved();
 }
