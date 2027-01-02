@@ -1207,11 +1207,23 @@ try {
     if (_s && typeof _s === 'object' && !Array.isArray(_s)) storage = _s;
 } catch (e) {}
 function solKey(seed, diff) { return seed + '|' + diff; }
-function isSolved(seed, diff, p) { return !!((storage[solKey(seed, diff)] || {})[p]); }
+function _solvedField(p) { return p === 'crossword' ? ('crossword_' + cwLang) : p; }
+function isSolved(seed, diff, p) {
+    var k = solKey(seed, diff);
+    var entry = storage[k] || {};
+    if (p === 'crossword') {
+        var lk = 'crossword_' + cwLang;
+        if (entry[lk]) return true;
+        // legacy: old global flag belonged to DE only
+        if (cwLang === 'DE' && entry.crossword && !entry.crossword_DE && !entry.crossword_EN) return true;
+        return false;
+    }
+    return !!entry[p];
+}
 function markSolved(seed, diff, p) {
     var k = solKey(seed, diff);
     storage[k] = storage[k] || {};
-    storage[k][p] = true;
+    storage[k][_solvedField(p)] = true;
     try { localStorage.setItem('riddler-progress', JSON.stringify(storage)); } catch (e) {}
     var el = document.getElementById('solved-' + p);
     if (el) el.classList.remove('hidden');
@@ -1220,7 +1232,7 @@ function markSolved(seed, diff, p) {
 function unmarkSolved(seed, diff, p) {
     var k = solKey(seed, diff);
     if (storage[k]) {
-        delete storage[k][p];
+        delete storage[k][_solvedField(p)];
         try { localStorage.setItem('riddler-progress', JSON.stringify(storage)); } catch (e) {}
     }
     var el = document.getElementById('solved-' + p);
@@ -1828,7 +1840,7 @@ function rlApplyLang(l) {
   rlSyncLangUI();
   cwSyncLangUI();
   try { document.title = T('docTitle'); document.documentElement.lang = (rlLang === 'EN') ? 'en' : 'de'; } catch (e) {}
-  try { if (typeof curSeed !== 'undefined') { unmarkSolved(curSeed, curDiff, 'crossword'); genCrossword(curSeed); if (typeof restoreDraft === 'function') restoreDraft(); } } catch (e) {}
+  try { if (typeof curSeed !== 'undefined') { genCrossword(curSeed); if (typeof restoreDraft === 'function') restoreDraft(); if (typeof updateSolvedPills === 'function') updateSolvedPills(curSeed, curDiff); } } catch (e) {}
   try { if (typeof renderSolutions === 'function') renderSolutions(); } catch (e) {}
   rlRefreshDynamic();
 }
